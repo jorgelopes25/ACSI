@@ -1,0 +1,177 @@
+# Pentágono Park&Ride – protótipo M3 (vista física, Figura 23)
+#   docker compose up --build
+#   App PWA ............ http://localhost:8000
+#   Portal Municipal ... http://localhost:8000/portal.html   (token: municipio-demo)
+#   Painel de demo ..... http://localhost:8000/demo.html
+#   Kafka UI ........... http://localhost:8086
+
+x-backend: &backend
+  image: parkride-backend:latest
+  pull_policy: never
+  restart: unless-stopped
+  depends_on:
+    topicos:
+      condition: service_completed_successfully
+    postgres:
+      condition: service_healthy
+  environment: &env
+    KAFKA_BOOTSTRAP: kafka:9092
+    DB_HOST: postgres
+    DB_PORT: "5432"
+    MAP_URL: http://simuladores:8090
+    GOOGLE_MAPS_URL: http://simuladores:8090
+    BILHETICA_URL: http://simuladores:8090
+
+services:
+  # ───────────── Canal de mensagens (Broker, DA8) ─────────────
+  kafka:
+    image: apache/kafka:3.8.0
+    hostname: kafka
+    ports:
+      - "19094:19094"
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093,EXTERNAL://:19094
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,EXTERNAL://localhost:19094
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_HEAP_OPTS: "-Xms256m -Xmx512m"
+      CLUSTER_ID: "pkr1dEPentagonoUrbanoQ"
+    volumes:
+      - kafka-dados:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null 2>&1"]
+      interval: 5s
+      timeout: 10s
+      retries: 30
+
+  topicos:
+    image: apache/kafka:3.8.0
+    depends_on:
+      kafka:
+        condition: service_healthy
+    volumes:
+      - ./docker/kafka/criar-topicos.sh:/criar-topicos.sh:ro
+    entrypoint: ["/bin/bash", "/criar-topicos.sh"]
+    environment:
+      KAFKA_BOOTSTRAP: kafka:9092
+    restart: "no"
+
+  kafka-ui:
+    image: provectuslabs/kafka-ui:v0.7.2
+    ports:
+      - "8086:8080"
+    environment:
+      KAFKA_CLUSTERS_0_NAME: pentagono-park-ride
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:9092
+      DYNAMIC_CONFIG_ENABLED: "false"
+    depends_on:
+      kafka:
+        condition: service_healthy
+
+  # ───────────── Servidor de dados (primário) ─────────────
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: parkride
+      POSTGRES_USER: parkride
+      POSTGRES_PASSWORD: parkride
+    ports:
+      - "15432:5432"
+    volumes:
+      - ./docker/postgres:/docker-entrypoint-initdb.d:ro
+      - pg-dados:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U parkride -d parkride"]
+      interval: 5s
+      retries: 20
+
+  # ───────────── Nós externos (simulados) ─────────────
+  simuladores:
+    image: parkride-backend:latest
+    build:
+      context: .
+      dockerfile: docker/backend.Dockerfile
+    environment:
+      SERVICO: simuladores
+    ports:
+      - "8090:8090"
+    restart: unless-stopped
+
+  # ───────────── Servidores da aplicação ─────────────
+  gateway:
+    <<: *backend
+    environment:
+      <<: *env
+      SERVICO: gateway
+      TOKEN_MUNICIPAL: ${TOKEN_MUNICIPAL:-municipio-demo}
+    deploy:
+      replicas: ${REPLICAS_GATEWAY:-2}
+
+  servico-pedidos:
+    <<: *backend
+    environment:
+      <<: *env
+      SERVICO: servico-pedidos
+    deploy:
+      replicas: ${REPLICAS_PIPELINE:-2}
+
+  servico-recomendacao:
+    <<: *backend
+    environment:
+      <<: *env
+      SERVICO: servico-recomendacao
+    deploy:
+      replicas: ${REPLICAS_PIPELINE:-2}
+
+  servico-integracao:
+    <<: *backend
+    environment:
+      <<: *env
+      SERVICO: servico-integracao
+    depends_on:
+      topicos:
+        condition: service_completed_successfully
+      simuladores:
+        condition: service_started
+    deploy:
+      replicas: ${REPLICAS_PIPELINE:-2}
+
+  servico-compra:
+    <<: *backend
+    environment:
+      <<: *env
+      SERVICO: servico-compra
+    deploy:
+      replicas: ${REPLICAS_COMPRA:-1}
+
+  servico-gestao-municipal:
+    <<: *backend
+    environment:
+      <<: *env
+      SERVICO: servico-gestao-municipal
+    deploy:
+      replicas: ${REPLICAS_MUNICIPAL:-1}
+
+  # ───────────── App PWA + Portal Municipal ─────────────
+  frontend:
+    build:
+      context: .
+      dockerfile: docker/frontend.Dockerfile
+    ports:
+      - "8000:80"
+    depends_on:
+      - gateway
+    restart: unless-stopped
+
+volumes:
+  kafka-dados:
+  pg-dados:

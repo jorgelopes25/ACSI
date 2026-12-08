@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f7b5f">
+  <title>Pentágono Park&amp;Ride</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icone.svg">
+  <link rel="stylesheet" href="estilos.css">
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js" defer></script>
+</head>
+<body>
+  <header class="topo">
+    <button class="voltar escondido" id="voltar" aria-label="Voltar">‹</button>
+    <h1>Pentágono Park&amp;Ride</h1>
+    <span class="ligacao off">sem ligação</span>
+  </header>
+
+  <main>
+    <!-- Ecrã inicial -->
+    <section id="vista-inicio">
+      <button class="bloco" id="novo-pedido">＋ Novo pedido</button>
+      <div class="cartao lista-pedidos" style="margin-top:14px">
+        <h2>Os meus pedidos</h2>
+        <div id="lista"></div>
+      </div>
+      <p class="nota">Com o veículo em movimento, a aplicação deve ser usada por um passageiro.</p>
+    </section>
+
+    <!-- UC1.1 Criar Pedido -->
+    <section id="vista-novo" class="escondido">
+      <form id="form-pedido" class="cartao">
+        <h2>Para onde vai?</h2>
+        <label for="destino">Destino</label>
+        <input id="destino" name="destino" placeholder="Morada ou ponto de interesse" autocomplete="off" required>
+        <div class="chips" id="chips-destino"></div>
+
+        <label>Origem</label>
+        <select id="origem">
+          <option value="gps">📍 A minha localização (GPS, com consentimento)</option>
+          <option value="41.4836,-8.3496" selected>Caldas das Taipas, Guimarães</option>
+          <option value="41.4080,-8.5190">Vila Nova de Famalicão (centro)</option>
+          <option value="41.5610,-8.3970">Gualtar, Braga</option>
+          <option value="41.5320,-8.6190">Barcelos (centro)</option>
+          <option value="41.1579,-8.6291">Porto (fora do Pentágono)</option>
+        </select>
+        <p class="nota" id="nota-origem">A localização só é usada neste pedido e não é guardada depois de o encerrar (RGPD).</p>
+
+        <div class="linha2">
+          <div>
+            <label>Ocupantes (com o condutor)</label>
+            <div class="stepper">
+              <button type="button" class="sec" data-passo="-1">−</button>
+              <output id="ocupantes">1</output>
+              <button type="button" class="sec" data-passo="1">＋</button>
+            </div>
+          </div>
+          <div>
+            <label for="chegada">Chegada prevista</label>
+            <input id="chegada" type="time">
+          </div>
+        </div>
+        <button class="bloco" style="margin-top:18px" type="submit">Pedir proposta</button>
+      </form>
+    </section>
+
+    <!-- Pedido: proposta, aceitação, edição e compra -->
+    <section id="vista-pedido" class="escondido"></section>
+  </main>
+
+  <div id="modal" class="modal escondido"><div class="folha" id="modal-conteudo"></div></div>
+
+  <script type="module" src="app.js"></script>
+  <script>
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+  </script>
+</body>
+</html>

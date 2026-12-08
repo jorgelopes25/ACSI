@@ -1,0 +1,37 @@
+server:
+  port: ${PORT:8082}
+spring:
+  application:
+    name: servico-recomendacao
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP:localhost:19094}
+    consumer:
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+    streams:
+      application-id: recomendacao-f3-f4-f6-f7
+      properties:
+        state.dir: /tmp/kafka-streams
+        default.key.serde: org.apache.kafka.common.serialization.Serdes$StringSerde
+        default.value.serde: org.apache.kafka.common.serialization.Serdes$StringSerde
+        commit.interval.ms: 100
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:15432}/parkride
+    username: ${DB_USER:parkride}
+    password: ${DB_PASSWORD:parkride}
+    hikari:
+      maximum-pool-size: 5
+# {O2.4.d} Parâmetros de configuração (DA12): só de leitura, alterados fora do sistema.
+parkride:
+  parametros:
+    raio-normal-km: 6
+    raio-alargado-km: 10          # raio R
+    tempo-maximo-min: 45          # RN06 (definido pelo município)
+    atraso-t2-min: 15             # T2
+    validade-proposta-min: 30     # RN04
+    idade-maxima-dados-seg: 60    # RNF02
+    numero-alternativas: 3        # N do FA7
+    distancia-maxima-paragem-destino-km: 1.5
+management:
+  endpoints.web.exposure.include: health

@@ -1,0 +1,26 @@
+server:
+  port: ${PORT:8085}
+spring:
+  application:
+    name: servico-integracao
+camel:
+  springboot:
+    name: servico-integracao
+    main-run-controller: true
+  component:
+    kafka:
+      brokers: ${KAFKA_BOOTSTRAP:localhost:19094}
+parkride:
+  map:
+    url: ${MAP_URL:http://localhost:8090}
+    periodo-ms: 30000
+    tempo-maximo-ms: 3000
+  google-maps:
+    url: ${GOOGLE_MAPS_URL:http://localhost:8090}
+    tempo-maximo-ms: 2000
+  bilhetica:
+    url: ${BILHETICA_URL:http://localhost:8090}
+    tempo-maximo-ms: 3000
+    tentativas: 3
+management:
+  endpoints.web.exposure.include: health

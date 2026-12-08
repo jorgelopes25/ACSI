@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Portal Municipal – Pentágono Park&amp;Ride</title>
+  <link rel="icon" href="icone.svg">
+  <link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+  <header class="topo">
+    <h1>Portal Municipal · Zonas de acesso restrito e eventos</h1>
+    <span class="ligacao off">sem ligação</span>
+  </header>
+  <main class="largo">
+    <section id="entrar" class="cartao" style="max-width:420px">
+      <h2>Entrar com perfil municipal</h2>
+      <p class="nota">Só os utilizadores com perfil municipal acedem ao backoffice (RNF13). Token de demonstração: <code>municipio-demo</code>.</p>
+      <form id="form-entrar"><label>Token</label><input name="token" type="password" value=""><button class="bloco" style="margin-top:12px">Entrar</button></form>
+    </section>
+
+    <section id="painel" class="escondido">
+      <div id="mensagem"></div>
+      <div class="grelha2">
+        <div class="cartao">
+          <h2>UC5 · Zonas de acesso restrito</h2>
+          <table><thead><tr><th>Zona</th><th>Município</th><th>Vértices</th><th></th></tr></thead><tbody id="zonas"></tbody></table>
+          <h3 id="titulo-zona">Criar zona</h3>
+          <form id="form-zona">
+            <input type="hidden" name="idZona">
+            <div class="linha2">
+              <div><label>Nome</label><input name="nome" required></div>
+              <div><label>Município</label>
+                <select name="municipio"><option>Guimarães</option><option>Braga</option><option>Barcelos</option><option>Vila Nova de Famalicão</option><option>Viana do Castelo</option></select></div>
+            </div>
+            <label>Polígono – lista de [lat, lon]</label>
+            <textarea name="limites">[[41.4560,-8.2930],[41.4560,-8.2840],[41.4500,-8.2840],[41.4500,-8.2930]]</textarea>
+            <p class="nota">Exemplo: retângulo em Azurém (Universidade do Minho).</p>
+            <div class="acoes"><button>Gravar zona</button><button type="button" class="sec" id="limpar-zona">Limpar</button></div>
+          </form>
+        </div>
+
+        <div class="cartao">
+          <h2>UC6 · Eventos</h2>
+          <table><thead><tr><th>Evento</th><th>Período</th><th>Parques</th><th>Efeito</th><th></th></tr></thead><tbody id="eventos"></tbody></table>
+          <h3 id="titulo-evento">Criar evento</h3>
+          <form id="form-evento">
+            <input type="hidden" name="idEvento">
+            <label>Nome</label><input name="nome" required placeholder="ex.: Feira de São Mateus">
+            <div class="linha2">
+              <div><label>Início</label><input name="inicio" type="datetime-local" required></div>
+              <div><label>Fim</label><input name="fim" type="datetime-local" required></div>
+            </div>
+            <label>Parques afetados</label><div id="parques" class="chips"></div>
+            <label>Efeito</label><select name="efeito"><option value="bloquear">Bloquear</option><option value="libertar">Libertar</option></select>
+            <div class="acoes"><button>Gravar evento</button><button type="button" class="sec" id="limpar-evento">Limpar</button></div>
+          </form>
+          <p class="nota">Se o evento bloquear o parque de pedidos já aceites, os Requerentes são notificados e recebem uma alternativa (UC6.5).</p>
+        </div>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="portal.js"></script>
+</body>
+</html>
