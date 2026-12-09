@@ -1,3 +1,13 @@
+// Registo das mensagens trocadas com o Gateway: vai para a consola do navegador (DevTools), não para o ecrã.
+const COR = { '→': 'color:#1d4f85;font-weight:600', '←': 'color:#276738;font-weight:600', '!': 'color:#a1261c;font-weight:600' };
+export function registar(sentido, m) {
+  const tipo = m.tipo || m.acao || '?';
+  const id = m.idPedido ? ` · ${m.idPedido}` : '';
+  console.groupCollapsed(`%c[park&ride] ${sentido} ${tipo}${id}`, COR[sentido] || '');
+  console.log(m);
+  console.groupEnd();
+}
+
 // Ligação ao Gateway de eventos (DA6): WebSocket com reconexão; comandos saem, respostas chegam por push.
 export class Canal {
   constructor(aoReceber, aoMudarEstado) {
@@ -11,15 +21,27 @@ export class Canal {
     const proto = location.protocol === 'https:' ? 'wss' : 'ws';
     this.ws = new WebSocket(`${proto}://${location.host}/ws`);
     this.ws.onopen = () => {
+      console.info('[park&ride] ligado ao gateway');
       this.aoMudarEstado(true);
       this.aoLigar.forEach(f => f());
       this.fila.splice(0).forEach(m => this.ws.send(m));
     };
-    this.ws.onclose = () => { this.aoMudarEstado(false); setTimeout(() => this.ligar(), 1500); };
-    this.ws.onmessage = ev => { try { this.aoReceber(JSON.parse(ev.data)); } catch (e) { console.error(e); } };
+    this.ws.onclose = () => {
+      console.warn('[park&ride] ligação perdida; nova tentativa dentro de 1,5 s');
+      this.aoMudarEstado(false);
+      setTimeout(() => this.ligar(), 1500);
+    };
+    this.ws.onmessage = ev => {
+      let m;
+      try { m = JSON.parse(ev.data); } catch (e) { console.error('[park&ride] mensagem inválida', ev.data, e); return; }
+      registar(m.tipo === 'erro' ? '!' : '←', m);
+      try { this.aoReceber(m); } catch (e) { console.error('[park&ride] erro ao tratar', m.tipo, e); }
+    };
   }
   enviar(acao, idPedido, dados = {}) {
-    const m = JSON.stringify({ acao, idPedido, dados });
+    const msg = { acao, idPedido, dados };
+    registar('→', msg);
+    const m = JSON.stringify(msg);
     if (this.ws.readyState === WebSocket.OPEN) this.ws.send(m); else this.fila.push(m);
   }
   quandoLigar(f) { this.aoLigar.push(f); if (this.ws.readyState === WebSocket.OPEN) f(); }
@@ -71,5 +93,5 @@ export function qrSvg(texto) {
     q.make();
     return q.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
   }
-  return `<div class="caixa info" style="font-size:.7rem">${esc(texto)}</div>`;
+  return `<code>${esc(texto)}</code>`;
 }

@@ -50,7 +50,11 @@ public class FiltroGeocodificacao implements FixedKeyProcessor<String, Pedido, S
     public void process(FixedKeyRecord<String, Pedido> r) {
         Pedido p = r.value();
         GoogleMapsCliente.Geocodificacao g;
-        try {
+        if (p.destinoCoordenadas != null) {
+            // destino marcado no mapa pelo Requerente: já tem coordenadas, não há nada a geocodificar
+            log.info("F2 {}: destino marcado no mapa ({}, {})", p.idPedido, p.destinoCoordenadas.lat(), p.destinoCoordenadas.lon());
+            g = new GoogleMapsCliente.Geocodificacao("OK", p.destinoCoordenadas, p.destino, null);
+        } else try {
             g = maps.geocodificar(p.destino);
         } catch (IOException e) {
             log.warn("F2 {}: Google Maps sem resposta ({})", p.idPedido, e.getMessage());

@@ -4,6 +4,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
+import com.fasterxml.jackson.databind.JsonNode;
+import pt.uminho.megsi.parkride.contratos.Coordenadas;
 import pt.uminho.megsi.parkride.contratos.Envelope;
 import pt.uminho.megsi.parkride.contratos.Produtores;
 import pt.uminho.megsi.parkride.contratos.Topicos;
@@ -98,7 +100,12 @@ public class ComandosPedido {
             recusar(id, "edicaoRecusada", "O pedido já não tem origem registada.");
             return;
         }
-        if (c.dados().hasNonNull("destino") && !c.texto("destino").isBlank()) p.destino = c.texto("destino");
+        if (c.dados().hasNonNull("destino") && !c.texto("destino").isBlank() && !c.texto("destino").equals(p.destino)) {
+            p.destino = c.texto("destino");
+            p.destinoCoordenadas = null; // destino novo escrito à mão: volta a ser geocodificado
+        }
+        JsonNode dc = c.dados().get("destinoCoordenadas");
+        if (dc != null && dc.has("lat")) p.destinoCoordenadas = new Coordenadas(dc.get("lat").asDouble(), dc.get("lon").asDouble());
         if (c.dados().hasNonNull("ocupantes")) p.ocupantes = c.dados().get("ocupantes").asInt();
         if (p.ocupantes < 1 || p.ocupantes > 9) {
             recusar(id, "edicaoRecusada", "O número de ocupantes deve estar entre 1 e 9 (RN01).");

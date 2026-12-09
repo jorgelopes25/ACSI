@@ -42,6 +42,8 @@ public class BilheticaSimulador {
     private final Map<String, AtomicInteger> cobrancas = new ConcurrentHashMap<>();
     private final Map<String, Integer> tentativasPerdidas = new ConcurrentHashMap<>();
     private final AtomicInteger seqTitulo = new AtomicInteger(55100);
+    /** Distingue os arranques do simulador: a numeração recomeça, mas os títulos já emitidos ficam na BD. */
+    private final String arranque = Long.toString(System.currentTimeMillis() / 1000, 36).toUpperCase();
     private final AtomicInteger seqTransacao = new AtomicInteger(88200);
 
     public BilheticaSimulador(Falhas falhas) {
@@ -99,7 +101,7 @@ public class BilheticaSimulador {
         if (codigo != null && !codigo.isBlank()) codigoUsadoPor.put(codigo, chave);
         Map<String, Object> r = new LinkedHashMap<>();
         r.put("estado", "aceite");
-        r.put("idTransacao", "TRX-" + seqTransacao.incrementAndGet());
+        r.put("idTransacao", "TRX-" + arranque + "-" + seqTransacao.incrementAndGet());
         r.put("valor", body.path("valor").decimalValue());
         r.put("moeda", "EUR");
         pagamentos.put(chave, r);
@@ -116,7 +118,7 @@ public class BilheticaSimulador {
         int k = falhas.ativa("emissaoParcial") ? Math.max(0, n - 1) : n;
         List<Map<String, Object>> titulos = new ArrayList<>();
         for (int i = 0; i < k; i++) {
-            String id = "TT-" + seqTitulo.incrementAndGet();
+            String id = "TT-" + arranque + "-" + seqTitulo.incrementAndGet();
             titulos.add(Map.of("idTitulo", id, "qrCode", "PPR1:" + id + ":" + body.path("carreira").asText("") + ":sig=" + assinar(id)));
         }
         return Map.of("pedidos", n, "emitidos", k, "titulos", titulos);

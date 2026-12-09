@@ -3,73 +3,96 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0f7b5f">
+  <meta name="theme-color" content="#191c20">
   <title>Pentágono Park&amp;Ride</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icone.svg">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin="" defer></script>
   <link rel="stylesheet" href="estilos.css">
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js" defer></script>
 </head>
 <body>
   <header class="topo">
-    <button class="voltar escondido" id="voltar" aria-label="Voltar">‹</button>
-    <h1>Pentágono Park&amp;Ride</h1>
-    <span class="ligacao off">sem ligação</span>
+    <button class="voltar escondido" id="voltar" aria-label="Voltar">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+    </button>
+    <a class="marca" href="/">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3l12 8.7-4.6 14.3H8.6L4 11.7z" fill="none" stroke="#f3b62b" stroke-width="2.5" stroke-linejoin="round"/><text x="16" y="21.5" font-family="Arial,Helvetica,sans-serif" font-size="12" font-weight="700" fill="#fff" text-anchor="middle">P</text></svg>
+      <span><small>Pentágono</small>Park&amp;Ride</span>
+    </a>
+    <span class="ligacao off" role="status">sem ligação</span>
   </header>
 
-  <main>
-    <!-- Ecrã inicial -->
-    <section id="vista-inicio">
-      <button class="bloco" id="novo-pedido">＋ Novo pedido</button>
-      <div class="cartao lista-pedidos" style="margin-top:14px">
+  <main class="app">
+    <!-- Lista de pedidos: ecrã inicial no telemóvel, coluna lateral em ecrãs largos -->
+    <section id="vista-inicio" class="lateral">
+      <button class="bloco" id="novo-pedido">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        Novo pedido
+      </button>
+      <div class="cartao lista-pedidos">
         <h2>Os meus pedidos</h2>
         <div id="lista"></div>
       </div>
       <p class="nota">Com o veículo em movimento, a aplicação deve ser usada por um passageiro.</p>
     </section>
 
-    <!-- UC1.1 Criar Pedido -->
-    <section id="vista-novo" class="escondido">
-      <form id="form-pedido" class="cartao">
-        <h2>Para onde vai?</h2>
-        <label for="destino">Destino</label>
-        <input id="destino" name="destino" placeholder="Morada ou ponto de interesse" autocomplete="off" required>
-        <div class="chips" id="chips-destino"></div>
+    <div class="conteudo">
+      <!-- UC1.1 Criar Pedido -->
+      <section id="vista-novo" class="escondido">
+        <form id="form-pedido" class="cartao">
+          <h2>Para onde vai?</h2>
+          <label for="destino">Destino</label>
+          <input id="destino" name="destino" placeholder="Morada ou ponto de interesse" autocomplete="off" required>
+          <div class="chips" id="chips-destino"></div>
+          <div class="mapa-barra">
+            <button type="button" class="sec" id="abrir-mapa" aria-expanded="false" aria-controls="painel-mapa">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>
+              <span>Marcar no mapa</span>
+            </button>
+            <span id="ponto-destino" class="nota escondido"></span>
+          </div>
+          <div id="painel-mapa" class="escondido">
+            <div id="mapa-destino" class="mapa" role="application" aria-label="Mapa para marcar o destino"></div>
+            <p class="nota">Toque no mapa para marcar o destino; pode arrastar o pino para o acertar. As áreas a azul são as zonas de acesso restrito, onde o Park&amp;Ride se aplica.</p>
+          </div>
 
-        <label>Origem</label>
-        <select id="origem">
-          <option value="gps">📍 A minha localização (GPS, com consentimento)</option>
-          <option value="41.4836,-8.3496" selected>Caldas das Taipas, Guimarães</option>
-          <option value="41.4080,-8.5190">Vila Nova de Famalicão (centro)</option>
-          <option value="41.5610,-8.3970">Gualtar, Braga</option>
-          <option value="41.5320,-8.6190">Barcelos (centro)</option>
-          <option value="41.1579,-8.6291">Porto (fora do Pentágono)</option>
-        </select>
-        <p class="nota" id="nota-origem">A localização só é usada neste pedido e não é guardada depois de o encerrar (RGPD).</p>
+          <label for="origem">Origem</label>
+          <select id="origem">
+            <option value="gps">A minha localização (GPS)</option>
+            <option value="41.4836,-8.3496" selected>Caldas das Taipas, Guimarães</option>
+            <option value="41.4080,-8.5190">Vila Nova de Famalicão (centro)</option>
+            <option value="41.5610,-8.3970">Gualtar, Braga</option>
+            <option value="41.5320,-8.6190">Barcelos (centro)</option>
+            <option value="41.1579,-8.6291">Porto (fora do Pentágono)</option>
+          </select>
+          <p class="nota">A localização só é usada neste pedido e é apagada quando o encerrar.</p>
 
-        <div class="linha2">
-          <div>
-            <label>Ocupantes (com o condutor)</label>
-            <div class="stepper">
-              <button type="button" class="sec" data-passo="-1">−</button>
-              <output id="ocupantes">1</output>
-              <button type="button" class="sec" data-passo="1">＋</button>
+          <div class="linha2">
+            <div>
+              <label>Ocupantes, com o condutor</label>
+              <div class="stepper">
+                <button type="button" class="sec" data-passo="-1" aria-label="Menos um ocupante">−</button>
+                <output id="ocupantes">1</output>
+                <button type="button" class="sec" data-passo="1" aria-label="Mais um ocupante">+</button>
+              </div>
+            </div>
+            <div>
+              <label for="chegada">Chegada prevista</label>
+              <input id="chegada" type="time">
             </div>
           </div>
-          <div>
-            <label for="chegada">Chegada prevista</label>
-            <input id="chegada" type="time">
-          </div>
-        </div>
-        <button class="bloco" style="margin-top:18px" type="submit">Pedir proposta</button>
-      </form>
-    </section>
+          <button class="bloco" style="margin-top:20px" type="submit">Pedir proposta</button>
+        </form>
+      </section>
 
-    <!-- Pedido: proposta, aceitação, edição e compra -->
-    <section id="vista-pedido" class="escondido"></section>
+      <!-- Pedido: proposta, aceitação, edição e compra -->
+      <section id="vista-pedido" class="escondido"></section>
+    </div>
   </main>
 
-  <div id="modal" class="modal escondido"><div class="folha" id="modal-conteudo"></div></div>
+  <div id="modal" class="modal escondido" role="dialog" aria-modal="true"><div class="folha" id="modal-conteudo"></div></div>
 
   <script type="module" src="app.js"></script>
   <script>

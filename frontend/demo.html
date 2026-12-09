@@ -2,14 +2,19 @@
 <html lang="pt-PT">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Painel de demonstração – Pentágono Park&amp;Ride</title>
   <link rel="icon" href="icone.svg">
   <link rel="stylesheet" href="estilos.css">
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js" defer></script>
 </head>
 <body>
-  <header class="topo"><h1>Painel de demonstração (fora do sistema)</h1></header>
+  <header class="topo">
+    <a class="marca" href="/demo.html">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3l12 8.7-4.6 14.3H8.6L4 11.7z" fill="none" stroke="#f3b62b" stroke-width="2.5" stroke-linejoin="round"/><text x="16" y="21.5" font-family="Arial,Helvetica,sans-serif" font-size="12" font-weight="700" fill="#fff" text-anchor="middle">P</text></svg>
+      <span><small>Pentágono Park&amp;Ride · fora do sistema</small>Painel de demonstração</span>
+    </a>
+  </header>
   <main class="largo">
     <div class="grelha2">
       <div class="cartao">
@@ -17,28 +22,28 @@
         <p class="nota">Liga e desliga falhas no MAP, na API Google Maps e no Sistema de Compra de Bilhetes.</p>
         <div id="falhas"></div>
         <h3>Cobranças por chave de idempotência (RNF08)</h3>
-        <table><thead><tr><th>Idempotency-Key</th><th>Cobranças</th></tr></thead><tbody id="cobrancas"></tbody></table>
+        <div class="rolar"><table><thead><tr><th>Idempotency-Key</th><th>Cobranças</th></tr></thead><tbody id="cobrancas"></tbody></table></div>
       </div>
       <div class="cartao">
         <h2>Guião dos cenários</h2>
         <h3>C1 – criar pedido e receber proposta</h3>
-        <ol class="nota" style="font-size:.88rem">
+        <ol class="nota">
           <li>Abra a <a href="/" target="_blank">App</a>, toque «Novo pedido», escolha «Largo da Oliveira, Guimarães» e «Pedir proposta».</li>
           <li>Recebe «pedido recebido» e, por push, a proposta (F1→F7). Aceite.</li>
         </ol>
         <h3>C2 – MAP indisponível</h3>
-        <ol class="nota" style="font-size:.88rem">
+        <ol class="nota">
           <li>Ligue <code>mapIndisponivel</code> e espere ~70 s (a última leitura envelhece além dos 60 s).</li>
           <li>Faça um novo pedido: a proposta chega em ≤ 5 s marcada como <b>estimada</b>. Desligue para recuperar.</li>
         </ol>
         <h3>C3 – compra com emissão parcial anulada</h3>
-        <ol class="nota" style="font-size:.88rem">
+        <ol class="nota">
           <li>Com um pedido aceite, ligue <code>emissaoParcial</code>.</li>
           <li>Na App: «Cheguei ao parque» → «estou no parque» → confirme a compra: a compra é anulada e reembolsada.</li>
           <li>Desligue e repita para ver os títulos emitidos. Teste também «estou a 2 km» (pede o QR code).</li>
         </ol>
         <h3>Outros</h3>
-        <ul class="nota" style="font-size:.88rem">
+        <ul class="nota">
           <li><code>parquesProximosCheios</code>: o F7 propõe o parque das Taipas (raio alargado R).</li>
           <li><code>respostaPagamentoPerdida</code>: o conector repete o pagamento com a mesma chave e a tabela mostra 1 cobrança.</li>
           <li><a href="/portal.html" target="_blank">Portal Municipal</a>: crie um evento que bloqueie o parque de um pedido aceite (UC6.5).</li>
@@ -55,12 +60,13 @@
     import { $, esc, qrSvg } from './comum.js';
     async function carregar() {
       const r = await fetch('/sim/estado').then(x => x.json()).catch(() => null);
-      if (!r) { $('#falhas').innerHTML = '<div class="caixa erro">Simuladores indisponíveis.</div>'; return; }
+      if (!r) { console.warn('[park&ride] simuladores indisponíveis em /sim/estado'); $('#falhas').innerHTML = '<div class="caixa erro">Simuladores indisponíveis.</div>'; return; }
       $('#falhas').innerHTML = Object.entries(r.falhas).map(([k, v]) => `
         <label class="interruptor"><input type="checkbox" data-k="${k}" ${v ? 'checked' : ''}>
           <div><b>${k}</b><span>${esc(r.descricoes[k])}</span></div></label>`).join('');
       document.querySelectorAll('[data-k]').forEach(i => i.onchange = async () => {
         await fetch(`/sim/falhas/${i.dataset.k}?ativa=${i.checked}`, { method: 'POST' });
+        console.info(`[park&ride] falha ${i.dataset.k} ${i.checked ? 'ligada' : 'desligada'}`);
         carregar();
       });
       $('#cobrancas').innerHTML = Object.entries(r.cobrancasPorChave).map(([k, v]) => `<tr><td>${esc(k)}</td><td>${v}</td></tr>`).join('')

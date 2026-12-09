@@ -112,6 +112,17 @@ await teste('FA4 – destino fora de zona restrita → aviso; prosseguir gera pr
   await c.esperar(tipo('proposta', id2), 10000, 'proposta');
 });
 
+await teste('Mapa – destino marcado no mapa: F2 usa as coordenadas sem geocodificar o texto', async () => {
+  // ponto dentro do Centro Histórico de Guimarães, com um texto que o Google Maps não reconheceria
+  const id = await criarPedido(c, 'Ponto no mapa (41.44477, -8.29468)', 2, { destinoCoordenadas: { lat: 41.44477, lon: -8.29468 } });
+  const p = await c.esperar(m => m.idPedido === id && ['proposta', 'erro'].includes(m.tipo), 10000, 'proposta');
+  confirmar(p.tipo === 'proposta', 'esperava proposta, veio ' + JSON.stringify(p.dados));
+  // fora de todas as zonas: o aviso FA4 continua a funcionar com destino marcado no mapa
+  const id2 = await criarPedido(c, 'Ponto no mapa (41.55000, -8.60000)', 2, { destinoCoordenadas: { lat: 41.55, lon: -8.6 } });
+  const e = await c.esperar(tipo('erro', id2), 5000, 'erro');
+  confirmar(e.dados.codigoErro === 'FORA_ZONA_RESTRITA', e.dados.codigoErro);
+});
+
 await teste('UC1.2 – editar pedido aceite recalcula pela fonte do pipeline', async () => {
   const { id } = await pedidoAceite(c);
   c.enviar('editar', id, { ocupantes: 2, destino: 'Castelo de Guimarães' });

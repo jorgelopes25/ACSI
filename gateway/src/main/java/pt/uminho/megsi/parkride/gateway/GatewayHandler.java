@@ -17,10 +17,14 @@ import pt.uminho.megsi.parkride.contratos.Json;
 import pt.uminho.megsi.parkride.contratos.Produtores;
 import pt.uminho.megsi.parkride.contratos.Topicos;
 import pt.uminho.megsi.parkride.contratos.pipes.Pedido;
+import pt.uminho.megsi.parkride.contratos.tabelas.Zona;
+import pt.uminho.megsi.parkride.contratos.util.TabelaLocal;
 
 import java.security.SecureRandom;
 import java.time.Instant;
 import java.time.Year;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -40,12 +44,16 @@ public class GatewayHandler extends TextWebSocketHandler {
     private final Sessoes sessoes;
     private final KafkaTemplate<String, String> kafka;
     private final String tokenMunicipal;
+    /** Tabela «zonas» materializada no Gateway (DA9), só para desenhar as zonas no mapa da App. */
+    private final TabelaLocal<Zona> zonas;
 
     public GatewayHandler(Sessoes sessoes, KafkaTemplate<String, String> kafka,
-                          @Value("${parkride.gateway.token-municipal}") String tokenMunicipal) {
+                          @Value("${parkride.gateway.token-municipal}") String tokenMunicipal,
+                          @Value("${spring.kafka.bootstrap-servers}") String bootstrap) {
         this.sessoes = sessoes;
         this.kafka = kafka;
         this.tokenMunicipal = tokenMunicipal;
+        this.zonas = new TabelaLocal<>(bootstrap, Topicos.ZONAS, Zona.class);
     }
 
     @Override
@@ -80,6 +88,16 @@ public class GatewayHandler extends TextWebSocketHandler {
             boolean ok = tokenMunicipal.equals(dados.path("token").asText()); // RNF13
             if (ok) sessoes.tornarMunicipal(s);
             responder(s, "entradaMunicipal", null, Map.of("ok", ok));
+        } else if ("listarZonas".equals(acao)) {
+            // leitura pública: só o nome e os limites, para o Requerente ver onde o Park&Ride se aplica
+            List<Map<String, Object>> lista = zonas.todos().stream().map(z -> {
+                Map<String, Object> o = new LinkedHashMap<>();
+                o.put("nome", z.nome);
+                o.put("municipio", z.municipio);
+                o.put("limites", z.limites);
+                return o;
+            }).toList();
+            responder(s, "zonas", null, Map.of("zonas", lista));
         } else if ("criarPedido".equals(acao)) {
             criarPedido(s, dados);
         } else if (COMANDOS_PEDIDO.contains(acao) && idPedido != null) {
@@ -109,6 +127,10 @@ public class GatewayHandler extends TextWebSocketHandler {
         if (d.has("origem") && d.get("origem").has("lat"))
             p.origem = new Coordenadas(d.get("origem").get("lat").asDouble(), d.get("origem").get("lon").asDouble());
         p.destino = d.path("destino").asText(null);
+        // destino marcado no mapa: as coordenadas vêm do cliente e o F2 não precisa de geocodificar
+        if (d.has("destinoCoordenadas") && d.get("destinoCoordenadas").has("lat"))
+            p.destinoCoordenadas = new Coordenadas(d.get("destinoCoordenadas").get("lat").asDouble(),
+                    d.get("destinoCoordenadas").get("lon").asDouble());
         p.ocupantes = d.hasNonNull("ocupantes") ? d.get("ocupantes").asInt() : null;
         if (d.hasNonNull("horaChegadaPrevista")) p.horaChegadaPrevista = Instant.parse(d.get("horaChegadaPrevista").asText());
         p.dataHoraPedido = Instant.now();

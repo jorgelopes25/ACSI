@@ -79,6 +79,11 @@ criado no Portal Municipal sobre o parque de um pedido aceite (UC6.5).
 8. **RNF05**: os simuladores usam JSON simplificado, não DATEX II / GTFS-Realtime reais; o Conector MAP converte para as tabelas.
 9. **UC6.5**: se o Requerente não responder, o pedido mantém a proposta anterior (o relatório diz a nova).
 10. **Estado `Expirado`** do pedido não é atribuído automaticamente; a expiração é tratada ao aceitar (FA8).
+11. **Destino marcado no mapa** (App) e **zona desenhada no mapa** (Portal), com Leaflet e mosaicos do OpenStreetMap
+    carregados de CDN. Com o destino marcado no mapa, a App envia `destinoCoordenadas` no `criarPedido` (e no `editar`)
+    e o F2 usa essas coordenadas sem chamar a geocodificação; a verificação de cobertura e de zona restrita mantém-se.
+    Para desenhar as zonas no mapa da App, o Gateway materializa a tabela «zonas» (DA9) e responde à ação pública
+    `listarZonas` só com o nome, o município e os limites. Sem rede, os mapas ficam escondidos e tudo funciona por texto.
 
 ## Por decidir
 

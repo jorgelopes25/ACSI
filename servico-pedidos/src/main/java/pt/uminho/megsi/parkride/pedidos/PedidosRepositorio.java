@@ -147,6 +147,8 @@ public class PedidosRepositorio {
         Double lat = (Double) r.get("origem_lat"), lon = (Double) r.get("origem_lon");
         if (lat != null && lon != null) p.origem = new Coordenadas(lat, lon);
         p.destino = (String) r.get("destino");
+        Double dLat = (Double) r.get("destino_lat"), dLon = (Double) r.get("destino_lon");
+        if (dLat != null && dLon != null) p.destinoCoordenadas = new Coordenadas(dLat, dLon);
         p.ocupantes = (Integer) r.get("ocupantes");
         Object h = r.get("hora_chegada");
         if (h instanceof Timestamp ts) p.horaChegadaPrevista = ts.toInstant();

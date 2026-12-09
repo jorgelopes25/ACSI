@@ -1,4 +1,5 @@
 import { Canal, $, $$, esc, hora, euros, aviso, estadoLigacao, qrSvg } from './comum.js';
+import { mapaDisponivel, seletorPonto } from './mapa.js';
 
 // ───────────── Estado local (localStorage) ─────────────
 const GUARDAR = 'parkride.app.v1';
@@ -16,26 +17,29 @@ const nomeParagem = id => PARAGENS[id] || id;
 const est = carregar();
 let pendente = null;      // dados do formulário à espera do idPedido (pedidoSubmetido)
 let editar = false;       // formulário de edição aberto (UC1.2)
+let pontoEdicao = null;   // novo destino marcado no mapa durante a edição
 
 function carregar() {
   const e = JSON.parse(localStorage.getItem(GUARDAR) || 'null') || { pedidos: {}, ordem: [] };
   e.idRequerente ||= 'REQ-' + Math.random().toString(36).slice(2, 8).toUpperCase();
   e.vista = 'inicio';
+  for (const p of Object.values(e.pedidos)) delete p.mensagens; // versões antigas guardavam o registo no ecrã
   return e;
 }
 function guardar() {
-  for (const p of Object.values(est.pedidos)) p.mensagens = (p.mensagens || []).slice(-40);
   localStorage.setItem(GUARDAR, JSON.stringify({ ...est, vista: undefined }));
 }
 const atual = () => est.pedidos[est.atual];
 
 // ───────────── Canal ─────────────
 const canal = new Canal(receber, estadoLigacao);
-canal.quandoLigar(() => canal.enviar('subscrever', null, { idsPedido: est.ordem }));
+canal.quandoLigar(() => { canal.enviar('subscrever', null, { idsPedido: est.ordem }); canal.enviar('listarZonas', null); });
+let zonas = [];
 
 function receber(m) {
+  if (m.tipo === 'zonas') { zonas = m.dados?.zonas || []; seletores.forEach(sp => sp.zonas(zonas)); return; }
   if (m.tipo === 'pedidoSubmetido' && pendente) {
-    const p = { idPedido: m.idPedido, ...pendente, estado: 'Submetido', criadoEm: new Date().toISOString(), mensagens: [], compra: {} };
+    const p = { idPedido: m.idPedido, ...pendente, estado: 'Submetido', criadoEm: new Date().toISOString(), compra: {} };
     est.pedidos[m.idPedido] = p;
     est.ordem.unshift(m.idPedido);
     pendente = null;
@@ -43,7 +47,6 @@ function receber(m) {
   }
   const p = est.pedidos[m.idPedido];
   if (!p) return;
-  p.mensagens.push({ t: new Date().toISOString(), ...m });
   const d = m.dados || {};
   p.compra ||= {};
   switch (m.tipo) {
@@ -86,19 +89,25 @@ function receber(m) {
   }
   guardar();
   if (est.vista === 'pedido' && est.atual === m.idPedido) desenharPedido();
-  if (est.vista === 'inicio') desenharInicio();
+  desenharInicio();
 }
 
 const opcaoDe = (prop, i) => (!i ? prop.proposta : (prop.alternativas || [])[i - 1]);
 
 // ───────────── Navegação ─────────────
+// Telemóvel: um ecrã de cada vez. Ecrã largo: lista de pedidos sempre visível à esquerda.
+const ecraLargo = matchMedia('(min-width: 960px)');
 function mostrar(vista) {
+  const largo = ecraLargo.matches;
+  if (largo && vista === 'inicio') { prepararFormulario(); vista = 'novo'; }
   est.vista = vista;
-  ['inicio', 'novo', 'pedido'].forEach(v => $('#vista-' + v).classList.toggle('escondido', v !== vista));
-  $('#voltar').classList.toggle('escondido', vista === 'inicio');
-  if (vista === 'inicio') desenharInicio();
-  window.scrollTo(0, 0);
+  $('#vista-inicio').classList.toggle('escondido', !largo && vista !== 'inicio');
+  ['novo', 'pedido'].forEach(v => $('#vista-' + v).classList.toggle('escondido', v !== vista));
+  $('#voltar').classList.toggle('escondido', largo || vista === 'inicio');
+  desenharInicio();
+  if (!largo) window.scrollTo(0, 0);
 }
+ecraLargo.addEventListener('change', () => mostrar(est.vista));
 function abrir(id) {
   est.atual = id;
   editar = false;
@@ -111,7 +120,7 @@ $('#novo-pedido').onclick = () => { prepararFormulario(); mostrar('novo'); };
 
 // ───────────── Ecrã inicial ─────────────
 function etiqueta(estado) {
-  const cls = { 'Concluído': '', 'Aceite': 'azul', 'Sem proposta': 'erro', 'Cancelado': 'erro', 'Compra anulada': 'erro' }[estado] ?? 'aviso';
+  const cls = { 'Concluído': 'ok', 'Aceite': 'azul', 'Sem proposta': 'erro', 'Cancelado': 'erro', 'Compra anulada': 'erro' }[estado] ?? 'aviso';
   return `<span class="etiqueta ${cls}">${esc(estado)}</span>`;
 }
 function desenharInicio() {
@@ -119,22 +128,68 @@ function desenharInicio() {
   if (!est.ordem.length) { l.innerHTML = '<p class="nota">Ainda não fez pedidos.</p>'; return; }
   l.innerHTML = est.ordem.map(id => {
     const p = est.pedidos[id];
-    return `<div class="item" data-id="${id}"><div><b>${esc(p.destino)}</b><small>${id} · ${p.ocupantes} ocupante(s) · ${hora(p.criadoEm)}</small></div>${etiqueta(p.estado)}</div>`;
+    const ativo = est.vista === 'pedido' && est.atual === id ? ' ativo' : '';
+    return `<div class="item${ativo}" data-id="${id}" role="button" tabindex="0"><div><b>${esc(p.destino)}</b>
+      <small>${hora(p.criadoEm)} · ${ocupantesTxt(p.ocupantes)}</small></div>${etiqueta(p.estado)}</div>`;
   }).join('');
-  $$('.item', l).forEach(el => el.onclick = () => abrir(el.dataset.id));
+  $$('.item', l).forEach(el => {
+    el.onclick = () => abrir(el.dataset.id);
+    el.onkeydown = ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); abrir(el.dataset.id); } };
+  });
 }
+function ocupantesTxt(n) { return n === 1 ? '1 ocupante' : `${n} ocupantes`; }
+function minutos(n) { return `${n ?? '—'}<small>min</small>`; }
 
 // ───────────── UC1.1 Criar Pedido ─────────────
 let ocupantes = 1;
 function prepararFormulario() {
   $('#chips-destino').innerHTML = DESTINOS.map(d => `<button type="button" class="chip">${esc(d)}</button>`).join('');
-  $$('#chips-destino .chip').forEach(c => c.onclick = () => { $('#destino').value = c.textContent; });
+  $$('#chips-destino .chip').forEach(c => c.onclick = () => { $('#destino').value = c.textContent; marcarDestino(null); });
+  seletorNovo?.definir(null);
+  marcarDestino(null);
   const t = new Date(Date.now() + 45 * 60000);
   $('#chegada').value = t.toTimeString().slice(0, 5);
 }
 $$('[data-passo]').forEach(b => b.onclick = () => {
   ocupantes = Math.min(9, Math.max(1, ocupantes + Number(b.dataset.passo))); // RN01
   $('#ocupantes').textContent = ocupantes;
+});
+
+// ── Destino marcado no mapa ──
+// O mapa só é criado quando se abre pela primeira vez. Com um ponto marcado, o pedido leva as
+// coordenadas e o servidor não precisa de geocodificar o texto.
+const seletores = new Set();
+let pontoDestino = null;
+let seletorNovo = null;
+const rotuloPonto = p => `Ponto no mapa (${p.lat.toFixed(5)}, ${p.lon.toFixed(5)})`;
+const ehRotuloPonto = t => /^Ponto no mapa \(/.test(t);
+
+function marcarDestino(p) {
+  pontoDestino = p;
+  const campo = $('#destino'), info = $('#ponto-destino');
+  if (p && (!campo.value.trim() || ehRotuloPonto(campo.value))) campo.value = rotuloPonto(p);
+  if (!p && ehRotuloPonto(campo.value)) campo.value = '';
+  info.classList.toggle('escondido', !p);
+  info.innerHTML = p ? 'Destino marcado no mapa. <button type="button" class="ligacao-texto" id="tirar-ponto">Remover</button>' : '';
+  if (p) $('#tirar-ponto').onclick = () => { seletorNovo?.definir(null); marcarDestino(null); };
+}
+
+$('#abrir-mapa').onclick = () => {
+  if (!mapaDisponivel()) { aviso('O mapa não está disponível sem rede. Escreva o destino.'); return; }
+  const painel = $('#painel-mapa'), abrir = painel.classList.contains('escondido');
+  painel.classList.toggle('escondido', !abrir);
+  $('#abrir-mapa').setAttribute('aria-expanded', abrir);
+  $('#abrir-mapa span').textContent = abrir ? 'Esconder o mapa' : 'Marcar no mapa';
+  if (abrir && !seletorNovo) {
+    seletorNovo = seletorPonto($('#mapa-destino'), marcarDestino);
+    seletores.add(seletorNovo);
+    seletorNovo.zonas(zonas);
+    if (pontoDestino) seletorNovo.definir(pontoDestino);
+  }
+};
+// escrever outro destino à mão desfaz o ponto marcado
+$('#destino').addEventListener('input', () => {
+  if (pontoDestino && !ehRotuloPonto($('#destino').value)) { seletorNovo?.definir(null); marcarDestino(null); }
 });
 
 $('#form-pedido').onsubmit = async ev => {
@@ -148,7 +203,7 @@ $('#form-pedido').onsubmit = async ev => {
     const [lat, lon] = $('#origem').value.split(',').map(Number);
     origem = { lat, lon };
   }
-  submeter({ destino, ocupantes, origem, horaChegadaPrevista: chegadaIso($('#chegada').value) });
+  submeter({ destino, ocupantes, origem, horaChegadaPrevista: chegadaIso($('#chegada').value), destinoCoordenadas: pontoDestino });
 };
 
 function chegadaIso(hhmm) {
@@ -160,8 +215,11 @@ function chegadaIso(hhmm) {
 }
 
 function submeter(dados, prosseguirForaZona = false) {
-  pendente = { destino: dados.destino, ocupantes: dados.ocupantes, origem: dados.origem, horaChegadaPrevista: dados.horaChegadaPrevista };
-  canal.enviar('criarPedido', null, { ...dados, idRequerente: est.idRequerente, prosseguirForaZona });
+  pendente = { destino: dados.destino, ocupantes: dados.ocupantes, origem: dados.origem,
+    horaChegadaPrevista: dados.horaChegadaPrevista, destinoCoordenadas: dados.destinoCoordenadas || null };
+  const { destino, ocupantes, origem, horaChegadaPrevista, destinoCoordenadas } = pendente;
+  canal.enviar('criarPedido', null, { destino, ocupantes, origem, horaChegadaPrevista,
+    ...(destinoCoordenadas ? { destinoCoordenadas } : {}), idRequerente: est.idRequerente, prosseguirForaZona });
 }
 
 function obterGps() {
@@ -176,18 +234,18 @@ function obterGps() {
 // ───────────── Pedido ─────────────
 function opcaoHtml(o, principal) {
   return `
-    <h3 style="margin-top:0">${esc(o.nomeParque)} ${o.estimada ? '<span class="etiqueta aviso">estimada</span>' : ''}
-      ${o.acimaTempoMaximo ? '<span class="etiqueta erro">acima do tempo máximo</span>' : ''}</h3>
+    <h3 class="opcao-titulo">${esc(o.nomeParque)} ${o.estimada ? '<span class="etiqueta aviso">Estimada</span>' : ''}
+      ${o.acimaTempoMaximo ? '<span class="etiqueta erro">Acima do tempo máximo</span>' : ''}</h3>
     <div class="metrica">
-      <div><b>${o.tempoTotalMin}′</b><span>tempo total</span></div>
-      <div><b>${hora(o.chegadaEstimada)}</b><span>chegada ao destino</span></div>
-      <div><b>${o.vagasLivres}</b><span>vagas livres agora</span></div>
+      <div><b>${minutos(o.tempoTotalMin)}</b><span>Tempo total</span></div>
+      <div><b>${hora(o.chegadaEstimada)}</b><span>Chegada</span></div>
+      <div><b>${o.vagasLivres}</b><span>Vagas livres</span></div>
     </div>
     <dl class="detalhe">
       <dt>Carreira</dt><dd>${esc(o.carreira)} · próxima partida ${hora(o.proximaPartida)}</dd>
       <dt>Embarque</dt><dd>${esc(nomeParagem(o.paragemEmbarque))}</dd>
       <dt>Saída</dt><dd>${esc(nomeParagem(o.paragemSaida))}</dd>
-      ${principal ? `<dt>Tempos</dt><dd>🚗 ${o.tempoCarroMin}′ · ⏱ ${o.esperaMin}′ · 🚌 ${o.viagemMin}′ · 🚶 ${o.tempoPeMin}′</dd>` : ''}
+      ${principal ? `<dt>Percurso</dt><dd>${o.tempoCarroMin} min de carro, ${o.esperaMin} min de espera, ${o.viagemMin} min de autocarro e ${o.tempoPeMin} min a pé</dd>` : ''}
     </dl>`;
 }
 
@@ -196,14 +254,15 @@ function desenharPedido() {
   if (!p) return mostrar('inicio');
   const v = $('#vista-pedido');
   const partes = [];
-  partes.push(`<div class="cartao"><div style="display:flex;justify-content:space-between;gap:8px;align-items:start">
-      <div><h2 style="margin:0">${esc(p.destino)}</h2><p class="nota">${p.idPedido} · ${p.ocupantes} ocupante(s)</p></div>${etiqueta(p.estado)}</div>
+  partes.push(`<div class="cartao"><div class="cabecalho-pedido">
+      <div><h2>${esc(p.destino)}</h2><p class="nota">${ocupantesTxt(p.ocupantes)} · pedido ${p.idPedido}</p></div>${etiqueta(p.estado)}</div>
       ${p.aviso ? `<div class="caixa aviso">${esc(p.aviso)}</div>` : ''}</div>`);
 
   const aCalcular = ['Submetido'].includes(p.estado) && !p.proposta && !p.erro;
   if (aCalcular)
-    partes.push(`<div class="cartao"><span class="girar"></span> &nbsp;<b>Pedido recebido.</b> A calcular a proposta…
-      <p class="nota">Recebe a proposta por push assim que estiver pronta (RNF01).</p></div>`);
+    partes.push(`<div class="cartao a-calcular"><span class="girar" aria-hidden="true"></span>
+      <div><b>Pedido recebido.</b> Estamos a procurar o melhor parque.
+      <p class="nota">A proposta aparece aqui assim que estiver pronta.</p></div></div>`);
 
   if (p.erro && p.estado === 'Sem proposta') partes.push(erroHtml(p));
 
@@ -214,8 +273,6 @@ function desenharPedido() {
   if (p.compra?.fase) partes.push(compraHtml(p));
   if (p.titulos?.length) partes.push(titulosHtml(p));
 
-  partes.push(`<details class="registo"><summary>Mensagens recebidas por push (${p.mensagens.length})</summary>
-    <pre>${esc(p.mensagens.map(m => JSON.stringify(m, null, 1)).join('\n'))}</pre></details>`);
   v.innerHTML = partes.join('');
   ligarAcoes(p);
 }
@@ -229,12 +286,12 @@ function erroHtml(p) {
     extra = `<p class="nota">Sugestões:</p><div class="chips">${e.sugestoes.map(s => `<button class="chip" data-sugestao="${esc(s)}">${esc(s)}</button>`).join('')}</div>`;
   else
     extra = `<div class="acoes"><button class="sec" data-acao="repetir">Tentar de novo</button></div>`;
-  return `<div class="cartao"><div class="caixa erro"><b>${esc(e.codigoErro)}</b> – ${esc(e.mensagem)}</div>${extra}</div>`;
+  return `<div class="cartao"><div class="caixa erro">${esc(e.mensagem)}</div>${extra}</div>`;
 }
 
 function propostaHtml(p, prop, nova) {
   const alts = (prop.alternativas || []).map((o, i) => `
-    <div class="alternativa"><div><b>${esc(o.nomeParque)}</b> · ${esc(o.carreira)}<br><small>${o.tempoTotalMin}′ · chegada ${hora(o.chegadaEstimada)} · ${o.vagasLivres} vagas</small></div>
+    <div class="alternativa"><div><b>${esc(o.nomeParque)}</b> · ${esc(o.carreira)}<br><small>${o.tempoTotalMin} min · chegada ${hora(o.chegadaEstimada)} · ${o.vagasLivres} vagas</small></div>
     <button class="sec" data-aceitar="${i + 1}" data-proposta="${prop.idProposta}">Escolher</button></div>`).join('');
   const relaxado = prop.alternativa ? `<div class="caixa info">Nenhum parque cumpria todos os critérios; esta é uma alternativa com critérios relaxados
       ${prop.criteriosRelaxados?.aviso ? '– ' + esc(prop.criteriosRelaxados.aviso) : ''}.</div>` : '';
@@ -242,7 +299,7 @@ function propostaHtml(p, prop, nova) {
   return `<div class="cartao proposta-principal">
       <h2>${nova ? 'Nova proposta' : 'Proposta'}</h2>${estimada}${relaxado}
       ${opcaoHtml(prop.proposta, true)}
-      <p class="nota">As vagas são informativas: o sistema não reserva lugares (RN05). Válida até ${hora(prop.validaAte)} (RN04).</p>
+      <p class="nota">As vagas indicadas não ficam reservadas. Proposta válida até às ${hora(prop.validaAte)}.</p>
       <div class="acoes">
         <button data-aceitar="0" data-proposta="${prop.idProposta}">Aceitar</button>
         ${nova ? '<button class="sec" data-acao="manter">Manter a anterior</button>' : '<button class="perigo" data-acao="eliminar">Cancelar pedido</button>'}
@@ -259,12 +316,14 @@ function aceiteHtml(p) {
       <h2>Pedido aceite</h2>
       ${opcaoHtml(o, true)}
       <div class="acoes">
-        <a class="botao sec" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${destinoMapa}">🧭 Navegar até ao parque</a>
-        ${emCompra ? '' : '<button data-acao="comprar">🎫 Cheguei ao parque: comprar títulos</button>'}
+        <a class="botao sec" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${destinoMapa}">Navegar até ao parque</a>
+        ${emCompra ? '' : '<button data-acao="comprar">Cheguei ao parque: comprar títulos</button>'}
       </div>
       ${emCompra ? '' : `<div class="acoes"><button class="sec" data-acao="editar">Editar</button><button class="perigo" data-acao="eliminar">Eliminar</button></div>`}
       ${editar ? `<form id="form-editar" style="margin-top:10px">
           <label>Novo destino</label><input name="destino" value="${esc(p.destino)}">
+          ${mapaDisponivel() ? `<div class="mapa-barra"><button type="button" class="sec" data-acao="mapaEditar">Marcar no mapa</button></div>
+          <div id="mapa-editar" class="mapa escondido" role="application" aria-label="Mapa para marcar o novo destino"></div>` : ''}
           <label>Ocupantes</label><input name="ocupantes" type="number" min="1" max="9" value="${p.ocupantes}">
           <div class="acoes"><button type="submit">Recalcular proposta</button><button type="button" class="sec" data-acao="fecharEditar">Fechar</button></div>
         </form>` : ''}
@@ -273,35 +332,35 @@ function aceiteHtml(p) {
 
 function compraHtml(p) {
   const c = p.compra;
-  const passos = [['presenca', 'Confirmar presença no parque (RN07)'], ['codigo', 'Obter código promocional'],
+  const passos = [['presenca', 'Confirmar presença no parque'], ['codigo', 'Obter código promocional'],
     ['resumo', 'Preço e confirmação'], ['pagamento', 'Pagamento'], ['concluida', 'Títulos emitidos']];
   const ordem = { presenca: 0, qr: 0, codigo: 1, resumo: 2, pagamento: 3, concluida: 4 };
   const i = ordem[c.fase] ?? -1;
   const lista = `<ol class="passos">${passos.map(([, t], k) => `<li class="${k < i || c.fase === 'concluida' ? 'feito' : k === i ? 'atual' : ''}">${t}</li>`).join('')}</ol>`;
   let corpo = '';
-  if (c.fase === 'presenca') corpo = '<p><span class="girar"></span> A confirmar a presença…</p>';
+  if (c.fase === 'presenca') corpo = '<p><span class="girar"></span>&ensp;A confirmar a presença…</p>';
   if (c.fase === 'qr') corpo = `<div class="caixa aviso">${esc(c.motivo || '')}</div>
-      <p>Leia o QR code afixado na paragem do parque (UC4.2).</p>
+      <p>Leia o QR code afixado na paragem do parque.</p>
       <video id="camara" class="escondido" playsinline muted></video>
-      <div class="acoes"><button class="sec" data-acao="camara">📷 Ler com a câmara</button></div>
+      <div class="acoes"><button class="sec" data-acao="camara">Ler com a câmara</button></div>
       <form id="form-qr" class="acoes"><input name="codigo" placeholder="ou introduza o código, ex.: PPR-QR:PG-PNT-01"><button type="submit">Validar</button></form>
       <p class="nota">Demonstração:</p><div class="chips">
         <button class="chip" data-qr="PPR-QR:${esc(p.aceite?.parque?.paragemEmbarque)}">QR da paragem do parque</button>
         <button class="chip" data-qr="PPR-QR:PG-TOU-01">QR de outra paragem</button>
         <button class="chip" data-acao="desistir">Desistir</button></div>`;
   if (c.fase === 'codigo') corpo = `<div class="caixa ok">Presença confirmada (${esc(c.presenca?.metodo || '')}${c.presenca?.distanciaM != null ? `, a ${c.presenca.distanciaM} m` : ''}).</div>
-      <p><span class="girar"></span> A obter o código promocional e o preço…</p>`;
+      <p><span class="girar"></span>&ensp;A obter o código promocional e o preço…</p>`;
   if (c.fase === 'resumo') {
     const r = c.resumo || {};
     corpo = `${c.mensagem ? `<div class="caixa erro">${esc(c.mensagem)}</div>` : ''}
-      <dl class="detalhe"><dt>Títulos</dt><dd>${r.nTitulos} × ${euros(r.precoUnitario)} (um por ocupante, RN02)</dd>
+      <dl class="detalhe"><dt>Títulos</dt><dd>${r.nTitulos} × ${euros(r.precoUnitario)} (um por ocupante)</dd>
       <dt>Carreira</dt><dd>${esc(r.carreira)}</dd>
       <dt>Código</dt><dd>${r.codigo ? `${esc(r.codigo)} (−${r.descontoPercent}%)` : 'sem desconto'}</dd>
       <dt>Desconto</dt><dd>${euros(r.desconto)}</dd><dt>Total</dt><dd><b>${euros(r.precoTotal)}</b></dd></dl>
-      <label>Meio de pagamento</label><select id="meio"><option>MBWAY</option><option>CARTAO</option><option>APPLE_PAY</option></select>
+      <label>Meio de pagamento</label><select id="meio"><option value="MBWAY">MB WAY</option><option value="CARTAO">Cartão bancário</option><option value="APPLE_PAY">Apple Pay</option></select>
       <div class="acoes"><button data-acao="pagar">Confirmar compra</button><button class="sec" data-acao="desistir">Desistir</button></div>`;
   }
-  if (c.fase === 'pagamento') corpo = '<p><span class="girar"></span> <b>Compra em processamento…</b> Os títulos chegam por push.</p>';
+  if (c.fase === 'pagamento') corpo = '<p><span class="girar"></span>&ensp;<b>A processar a compra…</b> Os títulos aparecem aqui em poucos segundos.</p>';
   if (['anulada', 'falhou', 'semPresenca'].includes(c.fase))
     corpo = `<div class="caixa erro">${esc(c.mensagem)}</div><div class="acoes"><button class="sec" data-acao="comprar">Tentar de novo</button></div>`;
   if (c.fase === 'concluida') corpo = '<div class="caixa ok">Compra concluída. Boa viagem!</div>';
@@ -310,7 +369,7 @@ function compraHtml(p) {
 
 function titulosHtml(p) {
   return `<div class="cartao"><h2>Títulos de transporte</h2>
-    <p class="nota">Ficam guardados no dispositivo e funcionam sem rede. QR codes assinados pelo operador (RNF09).</p>
+    <p class="nota">Ficam guardados neste dispositivo e podem ser mostrados sem rede.</p>
     <div class="titulos">${p.titulos.map((t, i) => `<div class="titulo">${qrSvg(t.qrCode)}<b>Ocupante ${i + 1}</b><code>${esc(t.idTitulo)}</code></div>`).join('')}</div></div>`;
 }
 
@@ -330,6 +389,15 @@ function ligarAcoes(p) {
     manter: () => { p.novaProposta = null; guardar(); desenharPedido(); },
     editar: () => { editar = true; desenharPedido(); },
     fecharEditar: () => { editar = false; desenharPedido(); },
+    mapaEditar: () => {
+      const el = $('#mapa-editar', v);
+      if (!el.classList.toggle('escondido') && !el._seletor) {
+        const campo = $('#form-editar', v).destino;
+        el._seletor = seletorPonto(el, q => { pontoEdicao = q; if (q) campo.value = rotuloPonto(q); });
+        el._seletor.zonas(zonas);
+        if (p.destinoCoordenadas) el._seletor.definir(p.destinoCoordenadas);
+      }
+    },
     comprar: () => { p.compra = { fase: 'presenca' }; guardar(); canal.enviar('comprarTitulos', p.idPedido); desenharPedido(); },
     desistir: () => { canal.enviar('cancelarCompra', p.idPedido); },
     pagar: () => {
@@ -344,9 +412,10 @@ function ligarAcoes(p) {
   if (fe) fe.onsubmit = ev => {
     ev.preventDefault();
     const destino = fe.destino.value.trim(), ocup = Number(fe.ocupantes.value);
-    p.edicao = { destino, ocupantes: ocup };
-    canal.enviar('editar', p.idPedido, { destino, ocupantes: ocup });
-    editar = false; guardar(); desenharPedido();
+    const coords = pontoEdicao && destino === rotuloPonto(pontoEdicao) ? { destinoCoordenadas: pontoEdicao } : {};
+    p.edicao = { destino, ocupantes: ocup, destinoCoordenadas: coords.destinoCoordenadas || null };
+    canal.enviar('editar', p.idPedido, { destino, ocupantes: ocup, ...coords });
+    pontoEdicao = null; editar = false; guardar(); desenharPedido();
   };
   const fq = $('#form-qr', v);
   if (fq) fq.onsubmit = ev => { ev.preventDefault(); canal.enviar('lerQR', p.idPedido, { codigo: fq.codigo.value.trim() }); };
@@ -356,11 +425,11 @@ function ligarAcoes(p) {
 function pedirLocalizacao(p) {
   const parque = p.aceite?.parque?.posicaoParque;
   $('#modal-conteudo').innerHTML = `
-    <h2 style="margin-top:0">Confirmar presença no parque</h2>
-    <p>Para libertar o código promocional, o Park&Ride precisa de confirmar que está no parque escolhido.
-       A localização é usada só agora e não é guardada (RGPD).</p>
-    <div class="acoes" style="flex-direction:column">
-      <button data-l="gps">📍 Autorizar e usar o GPS deste dispositivo</button>
+    <h2>Confirmar presença no parque</h2>
+    <p>Para libertar o código promocional, precisamos de confirmar que está no parque escolhido.
+       A localização é usada só agora e não fica guardada.</p>
+    <div class="acoes">
+      <button data-l="gps">Usar a localização deste dispositivo</button>
       ${parque ? '<button class="sec" data-l="parque">Demonstração: estou no parque</button>' : ''}
       ${parque ? '<button class="sec" data-l="longe">Demonstração: estou a 2 km do parque</button>' : ''}
       <button class="perigo" data-l="recusar">Não autorizar</button>
