@@ -20,6 +20,8 @@ public class PedidosRepositorio {
 
     public PedidosRepositorio(JdbcTemplate jdbc) {
         this.jdbc = jdbc;
+        // bases de dados criadas antes desta coluna existir (o 01-schema.sql só corre num volume novo)
+        jdbc.execute("ALTER TABLE pedidos.pedidos ADD COLUMN IF NOT EXISTS pagamento_confirmado boolean DEFAULT false");
     }
 
     public void registarNovo(Pedido p, String estado) {
@@ -92,6 +94,12 @@ public class PedidosRepositorio {
     public void registarPresenca(String idPedido, String metodo) {
         jdbc.update("UPDATE pedidos.pedidos SET presenca_confirmada = true, metodo_presenca = ?, atualizado_em = now() WHERE id_pedido = ?",
                 metodo, idPedido);
+    }
+
+    /** Pagamento cobrado: a partir daqui a compra termina em títulos emitidos ou em anulação com reembolso. */
+    public void registarPagamento(String idPedido, boolean confirmado) {
+        jdbc.update("UPDATE pedidos.pedidos SET pagamento_confirmado = ?, atualizado_em = now() WHERE id_pedido = ?",
+                confirmado, idPedido);
     }
 
     public void registarCodigo(String idPedido, String codigo) {

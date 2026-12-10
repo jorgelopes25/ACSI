@@ -49,7 +49,12 @@ materializa localmente (DA3, DA9).
 ## Guião de demonstração
 
 **C1 (nominal).** Na App: «Novo pedido» → «Largo da Oliveira, Guimarães» → «Pedir proposta» → «Aceitar».
-Recebe «pedido recebido» e, por push, a proposta, normalmente em menos de 1 s.
+Recebe «pedido recebido» e, por push, a proposta, normalmente em 3 a 4,5 s.
+
+**Tempo de resposta dos sistemas externos.** Os simuladores (MAP, API Google Maps e bilhética) esperam entre
+1 e 2 s em cada pedido, como um servidor real. O intervalo muda-se no painel de demonstração, ou no arranque
+com `SIM_LATENCIA_MIN_MS` e `SIM_LATENCIA_MAX_MS` (0 e 0 desliga). Para caber nesse tempo, o tempo máximo da
+API Google Maps passou de 2000 para 2500 ms, e o F5 pede as duas matrizes de tempos (carro e a pé) em paralelo.
 
 **C2 (MAP indisponível).** No painel de demonstração, ligue `mapIndisponivel` e espere ~70 s. Um novo pedido recebe
 a proposta em ≤ 5 s, marcada **estimada** (a última leitura tem mais de 60 s). Desligue a falha para recuperar.

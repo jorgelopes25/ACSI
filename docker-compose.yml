@@ -102,6 +102,8 @@ services:
       dockerfile: docker/backend.Dockerfile
     environment:
       SERVICO: simuladores
+      SIM_LATENCIA_MIN_MS: ${SIM_LATENCIA_MIN_MS:-1000}
+      SIM_LATENCIA_MAX_MS: ${SIM_LATENCIA_MAX_MS:-2000}
     ports:
       - "8090:8090"
     restart: unless-stopped

@@ -28,6 +28,6 @@ spring:
 parkride:
   google-maps:
     url: ${GOOGLE_MAPS_URL:http://localhost:8090}
-    tempo-maximo-ms: 2000
+    tempo-maximo-ms: 2500
 management:
   endpoints.web.exposure.include: health

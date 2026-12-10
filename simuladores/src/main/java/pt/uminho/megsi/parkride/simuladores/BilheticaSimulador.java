@@ -57,6 +57,7 @@ public class BilheticaSimulador {
     }
 
     private void talvezFalhar() {
+        falhas.latencia();
         if (falhas.ativa("bilheticaIndisponivel")) {
             Falhas.dormir(6_000);
             throw new IllegalStateException("Bilhética indisponível (simulado)");

@@ -29,6 +29,7 @@ CREATE TABLE IF NOT EXISTS pedidos.pedidos (
   paragem_embarque    varchar(40),
   presenca_confirmada boolean DEFAULT false,
   metodo_presenca     varchar(10),
+  pagamento_confirmado boolean DEFAULT false,
   codigo_promocional  varchar(40),
   titulos             text,
   edicao_pendente     text,

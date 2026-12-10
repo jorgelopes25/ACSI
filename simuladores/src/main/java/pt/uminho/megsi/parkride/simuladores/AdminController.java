@@ -27,13 +27,25 @@ public class AdminController {
     @GetMapping("/estado")
     public Map<String, Object> estado() {
         return Map.of("falhas", falhas.todas(), "descricoes", Falhas.DESCRICOES,
-                "cobrancasPorChave", bilhetica.cobrancasPorChave());
+                "cobrancasPorChave", bilhetica.cobrancasPorChave(), "latencia", falhas.latenciaAtual());
     }
 
     @PostMapping("/falhas/{chave}")
     public Map<String, Object> definir(@PathVariable String chave, @RequestParam boolean ativa) {
         falhas.definir(chave, ativa);
         return estado();
+    }
+
+    @PostMapping("/latencia")
+    public Map<String, Object> latencia(@RequestParam int minMs, @RequestParam int maxMs) {
+        falhas.definirLatencia(minMs, maxMs);
+        return estado();
+    }
+
+    @ExceptionHandler(IllegalArgumentException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public Map<String, String> invalido(IllegalArgumentException e) {
+        return Map.of("erro", e.getMessage());
     }
 
     @ExceptionHandler(IllegalStateException.class)

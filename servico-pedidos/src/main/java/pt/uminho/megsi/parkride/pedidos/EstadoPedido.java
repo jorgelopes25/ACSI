@@ -32,7 +32,11 @@ public class EstadoPedido {
                 JsonNode ids = e.dados().path("idsTitulos");
                 repo.encerrar(e.idPedido(), Estados.CONCLUIDO, ids.isMissingNode() ? null : ids.toString());
             }
-            case "compraAnulada" -> repo.definirEstado(e.idPedido(), Estados.COMPRA_ANULADA);
+            case "pagamentoConfirmado" -> repo.registarPagamento(e.idPedido(), true);
+            case "compraAnulada" -> {
+                repo.registarPagamento(e.idPedido(), false);
+                repo.definirEstado(e.idPedido(), Estados.COMPRA_ANULADA);
+            }
             default -> { }
         }
     }

@@ -31,6 +31,7 @@ public class MapSimulador {
     }
 
     private void talvezFalhar() {
+        falhas.latencia();
         if (falhas.ativa("mapIndisponivel")) {
             Falhas.dormir(10_000);
             throw new IllegalStateException("MAP indisponível (simulado)");

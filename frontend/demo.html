@@ -21,6 +21,13 @@
         <h2>Falhas dos sistemas externos simulados</h2>
         <p class="nota">Liga e desliga falhas no MAP, na API Google Maps e no Sistema de Compra de Bilhetes.</p>
         <div id="falhas"></div>
+        <h3>Tempo de resposta simulado</h3>
+        <p class="nota">Cada pedido ao MAP, à API Google Maps e à bilhética espera um tempo aleatório neste intervalo.</p>
+        <form id="form-latencia" class="linha2">
+          <div><label for="lat-min">Mínimo (ms)</label><input id="lat-min" name="minMs" type="number" min="0" max="10000" step="100"></div>
+          <div><label for="lat-max">Máximo (ms)</label><input id="lat-max" name="maxMs" type="number" min="0" max="10000" step="100"></div>
+          <div class="acoes" style="grid-column:1/-1;margin-top:4px"><button>Aplicar</button><button type="button" class="sec" id="sem-latencia">Sem atraso</button></div>
+        </form>
         <h3>Cobranças por chave de idempotência (RNF08)</h3>
         <div class="rolar"><table><thead><tr><th>Idempotency-Key</th><th>Cobranças</th></tr></thead><tbody id="cobrancas"></tbody></table></div>
       </div>
@@ -69,6 +76,8 @@
         console.info(`[park&ride] falha ${i.dataset.k} ${i.checked ? 'ligada' : 'desligada'}`);
         carregar();
       });
+      const fl = $('#form-latencia');
+      if (r.latencia && !fl.contains(document.activeElement)) { fl.minMs.value = r.latencia.minMs; fl.maxMs.value = r.latencia.maxMs; }
       $('#cobrancas').innerHTML = Object.entries(r.cobrancasPorChave).map(([k, v]) => `<tr><td>${esc(k)}</td><td>${v}</td></tr>`).join('')
         || '<tr><td colspan="2" class="nota">Ainda não houve pagamentos.</td></tr>';
     }
@@ -77,6 +86,15 @@
     window.addEventListener('load', () => {
       $('#qrs').innerHTML = Object.entries(PARAGENS).map(([id, n]) => `<div class="titulo">${qrSvg('PPR-QR:' + id)}<b>${esc(n)}</b><code>PPR-QR:${id}</code></div>`).join('');
     });
+    async function latencia(minMs, maxMs) {
+      const r = await fetch(`/sim/latencia?minMs=${minMs}&maxMs=${maxMs}`, { method: 'POST' });
+      if (!r.ok) { console.warn('[park&ride] latência recusada', await r.text()); return; }
+      console.info(`[park&ride] latência dos simuladores: ${minMs}–${maxMs} ms`);
+      document.activeElement?.blur();
+      carregar();
+    }
+    $('#form-latencia').onsubmit = ev => { ev.preventDefault(); latencia(ev.target.minMs.value, ev.target.maxMs.value); };
+    $('#sem-latencia').onclick = () => latencia(0, 0);
     carregar();
     setInterval(carregar, 4000);
   </script>

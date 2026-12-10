@@ -117,11 +117,14 @@ public class ComandosPedido {
 
     private void eliminar(Envelope c) {
         String id = c.idPedido();
-        Optional<String> estado = repo.estado(id);
-        if (estado.isEmpty()) {
+        Optional<Map<String, Object>> row = repo.obter(id);
+        if (row.isEmpty()) {
             recusar(id, "eliminacaoRecusada", "Pedido desconhecido.");
-        } else if (Estados.CONCLUIDO.equals(estado.get())) {
+        } else if (Estados.CONCLUIDO.equals(row.get().get("estado"))) {
             recusar(id, "eliminacaoRecusada", "Já existem títulos comprados para este pedido (FA1 do UC1.3).");
+        } else if (Boolean.TRUE.equals(row.get().get("pagamento_confirmado"))) {
+            // o pagamento já foi cobrado e a emissão está em curso: o estado Concluído pode ainda não ter chegado
+            recusar(id, "eliminacaoRecusada", "Há uma compra de títulos paga para este pedido (FA1 do UC1.3).");
         } else {
             repo.encerrar(id, Estados.CANCELADO, null);
             pub.notificar("pedidoCancelado", id, Produtores.O1_3_C, Map.of("estado", Estados.CANCELADO));

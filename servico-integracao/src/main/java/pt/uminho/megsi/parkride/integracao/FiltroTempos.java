@@ -17,6 +17,8 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 
 /**
  * F5 – Calcular tempos ({O2.3.i}, DA11): «combinações» → «combinações com tempos».
@@ -54,8 +56,12 @@ public class FiltroTempos extends RouteBuilder {
         });
         List<String> idsParques = new ArrayList<>(parques.keySet()), idsSaidas = new ArrayList<>(saidas.keySet());
         try {
-            int[][] carro = maps.matrizTempos(List.of(origem), new ArrayList<>(parques.values()), GoogleMapsCliente.Modo.driving);
-            int[][] pe = maps.matrizTempos(new ArrayList<>(saidas.values()), List.of(destino), GoogleMapsCliente.Modo.walking);
+            // as duas matrizes são independentes: pedem-se em paralelo, para o F5 esperar só pela mais lenta
+            CompletableFuture<int[][]> fCarro = CompletableFuture.supplyAsync(() -> matriz(List.of(origem),
+                    new ArrayList<>(parques.values()), GoogleMapsCliente.Modo.driving));
+            CompletableFuture<int[][]> fPe = CompletableFuture.supplyAsync(() -> matriz(new ArrayList<>(saidas.values()),
+                    List.of(destino), GoogleMapsCliente.Modo.walking));
+            int[][] carro = esperar(fCarro), pe = esperar(fPe);
             for (Combinacao k : c.combinacoes) {
                 k.tempoCarroAteParqueMin = carro[0][idsParques.indexOf(k.idParque)];
                 k.tempoPeAteDestinoMin = pe[idsSaidas.indexOf(k.paragemSaida)][0];
@@ -68,6 +74,23 @@ public class FiltroTempos extends RouteBuilder {
                 k.tempoPeAteDestinoMin = Geo.minutosEstimados(k.posicaoParagemSaida, destino, 4.8);
                 k.temposEstimadosPorDistancia = true;
             }
+        }
+    }
+
+    private int[][] matriz(List<Coordenadas> de, List<Coordenadas> para, GoogleMapsCliente.Modo modo) {
+        try {
+            return maps.matrizTempos(de, para, modo);
+        } catch (IOException e) {
+            throw new CompletionException(e);
+        }
+    }
+
+    private static int[][] esperar(CompletableFuture<int[][]> f) throws IOException {
+        try {
+            return f.join();
+        } catch (CompletionException e) {
+            if (e.getCause() instanceof IOException io) throw io;
+            throw e;
         }
     }
 }

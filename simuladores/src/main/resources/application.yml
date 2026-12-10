@@ -6,5 +6,10 @@ spring:
   jackson:
     serialization:
       write-dates-as-timestamps: false
+parkride:
+  simuladores:
+    # tempo de resposta simulado de cada pedido ao MAP, à API Google Maps e à bilhética (0 e 0 desliga)
+    latencia-min-ms: ${SIM_LATENCIA_MIN_MS:1000}
+    latencia-max-ms: ${SIM_LATENCIA_MAX_MS:2000}
 management:
   endpoints.web.exposure.include: health

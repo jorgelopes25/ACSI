@@ -27,6 +27,7 @@ public class GoogleMapsSimulador {
     }
 
     private void talvezFalhar() {
+        falhas.latencia();
         if (falhas.ativa("googleIndisponivel")) {
             Falhas.dormir(5_000);
             throw new IllegalStateException("Google Maps indisponível (simulado)");
