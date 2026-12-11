@@ -9,7 +9,7 @@ Requisitos: Docker (com ~6 GB de memória disponível) e, para os testes ponta a
 
 ```bash
 docker compose up -d --build        # compila com Maven dentro do Docker e corre os testes unitários
-node testes-e2e/cenarios.mjs        # cenários C1, C3 e fluxos alternativos (~10 s)
+node testes-e2e/cenarios.mjs        # cenários C1, C3 e fluxos alternativos (~1 min, com a latência simulada)
 node testes-e2e/cenarios.mjs --tudo # + C2 (MAP em baixo), F7 e UC6.5 (~2 min)
 docker compose down -v              # parar e apagar dados
 ```
@@ -17,12 +17,39 @@ docker compose down -v              # parar e apagar dados
 | Endereço | O quê |
 |---|---|
 | http://localhost:8000 | App PWA do Requerente de Viagem / Viajante |
-| http://localhost:8000/portal.html | Portal Municipal (token `municipio-demo`, RNF13) |
-| http://localhost:8000/demo.html | Painel de demonstração: liga falhas nos simuladores, QR codes das paragens |
+| http://localhost:8000/portal | Portal Municipal (token `municipio-demo`, RNF13) |
+| http://localhost:8000/demo | Painel de demonstração: liga falhas nos simuladores, QR codes das paragens |
 | http://localhost:8086 | Kafka UI (mensagens em cada tópico) |
 | localhost:19094 / localhost:15432 | Kafka e PostgreSQL, para correr um serviço fora do Docker |
 
 Réplicas configuráveis em `.env` (`REPLICAS_PIPELINE`, `REPLICAS_GATEWAY`, …).
+
+## Frontend (React)
+
+O frontend é uma aplicação React 19 em JavaScript, compilada com Vite. O Docker compila-o sozinho
+(`docker/frontend.Dockerfile`); para o editar com recarregamento imediato, deixe a stack a correr e:
+
+```bash
+cd frontend
+npm install        # só da primeira vez
+npm run dev        # http://localhost:5173 — /ws e /sim são reencaminhados para a stack (porta 8000)
+```
+
+```
+frontend/src/
+├── main.jsx                  rotas: /  (App)   /portal   /demo
+├── estilos/base.css          estilos de tudo; cores e medidas nas variáveis de :root
+├── lib/                      canal WebSocket (+ registo na consola), hooks, formatos, dados fixos, GPS
+├── componentes/              peças partilhadas: Cabecalho, Avisos, Etiqueta, Modal, Qr, Icones
+├── mapa/                     mapas Leaflet: SeletorPonto (destino), DesenhoZona (zona), CamadaZonas
+└── paginas/
+    ├── app/                  App do visitante
+    │   ├── estadoPedidos.js  o que a App faz com cada mensagem do Gateway (reducer)
+    │   ├── PaginaApp.jsx     layout, ligação ao Gateway, rotas /novo e /pedido/:id
+    │   └── NovoPedido, VistaPedido, Proposta, Opcao, PedidoAceite, Compra, LeitorQR, Titulos, ConfirmarPresenca
+    ├── portal/               Portal Municipal: Entrar, Zonas, Eventos
+    └── demo/                 painel de demonstração
+```
 
 ## Estrutura (vista de desenvolvimento, Figura 19)
 
@@ -37,7 +64,7 @@ Réplicas configuráveis em `.env` (`REPLICAS_PIPELINE`, `REPLICAS_GATEWAY`, …
 | `servico-compra` | Serviço de Compra e Presença (P5) | {O3.1.c}–{O3.4.c}, {O3.3.d}, {O4.1.c}, {O4.2.c}, {O4.2.d} | Spring Kafka (saga) |
 | `servico-gestao-municipal` | Gestão Municipal e Notificações (P6) | {O5.1.c}–{O5.4.c}, {O6.1.c}–{O6.5.c}, {O5.1.d}, {O6.1.d} | Spring Kafka |
 | `simuladores` | nós externos: MAP, API Google Maps, Sistema de Compra de Bilhetes | — | Spring Web |
-| `frontend` | App PWA ({O1.1.i}, {O1.4.i}, {O3.1.i}, {O4.2.i}, {O6.5.i}) e Portal Municipal ({O5.1.i}) | — | HTML + JS, nginx |
+| `frontend` | App PWA ({O1.1.i}, {O1.4.i}, {O3.1.i}, {O4.2.i}, {O6.5.i}) e Portal Municipal ({O5.1.i}) | — | React + Vite, nginx |
 | `docker` | Canal de mensagens (Kafka, 20 tópicos) e Servidor de dados (PostgreSQL) | — | — |
 
 O pipeline F1 → F7 atravessa três servidores só por tópicos:
@@ -84,11 +111,11 @@ criado no Portal Municipal sobre o parque de um pedido aceite (UC6.5).
 8. **RNF05**: os simuladores usam JSON simplificado, não DATEX II / GTFS-Realtime reais; o Conector MAP converte para as tabelas.
 9. **UC6.5**: se o Requerente não responder, o pedido mantém a proposta anterior (o relatório diz a nova).
 10. **Estado `Expirado`** do pedido não é atribuído automaticamente; a expiração é tratada ao aceitar (FA8).
-11. **Destino marcado no mapa** (App) e **zona desenhada no mapa** (Portal), com Leaflet e mosaicos do OpenStreetMap
-    carregados de CDN. Com o destino marcado no mapa, a App envia `destinoCoordenadas` no `criarPedido` (e no `editar`)
+11. **Destino marcado no mapa** (App) e **zona desenhada no mapa** (Portal), com Leaflet (react-leaflet) e
+    mosaicos do OpenStreetMap. Com o destino marcado no mapa, a App envia `destinoCoordenadas` no `criarPedido` (e no `editar`)
     e o F2 usa essas coordenadas sem chamar a geocodificação; a verificação de cobertura e de zona restrita mantém-se.
     Para desenhar as zonas no mapa da App, o Gateway materializa a tabela «zonas» (DA9) e responde à ação pública
-    `listarZonas` só com o nome, o município e os limites. Sem rede, os mapas ficam escondidos e tudo funciona por texto.
+    `listarZonas` só com o nome, o município e os limites. Sem rede, os mosaicos do mapa não carregam, mas o destino pode sempre ser escrito.
 
 ## Por decidir
 

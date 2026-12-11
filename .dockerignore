@@ -4,3 +4,5 @@
 .vscode
 docs
 *.md
+**/node_modules
+frontend/dist
