@@ -23,7 +23,9 @@ export default function Zonas({ zonas, executar, gravacoes }) {
     setEnquadrar(n => n + 1);
   }
   // depois de uma gravação bem-sucedida, o formulário volta ao início
-  useEffect(() => { if (gravacoes) limpar(); }, [gravacoes]);
+  // (o valor ao abrir a secção não conta: só as gravações feitas depois)
+  const gravacoesAoAbrir = useRef(gravacoes);
+  useEffect(() => { if (gravacoes !== gravacoesAoAbrir.current) limpar(); }, [gravacoes]);
 
   function editar(z) {
     setForm({ idZona: z.idZona, nome: z.nome, municipio: z.municipio, pontos: z.limites });

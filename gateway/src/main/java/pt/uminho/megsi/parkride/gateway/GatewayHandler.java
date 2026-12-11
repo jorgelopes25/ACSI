@@ -88,6 +88,9 @@ public class GatewayHandler extends TextWebSocketHandler {
             boolean ok = tokenMunicipal.equals(dados.path("token").asText()); // RNF13
             if (ok) sessoes.tornarMunicipal(s);
             responder(s, "entradaMunicipal", null, Map.of("ok", ok));
+        } else if ("sairMunicipal".equals(acao)) {
+            sessoes.deixarMunicipal(s); // a ligação continua aberta, mas perde o perfil municipal
+            responder(s, "saidaMunicipal", null, Map.of());
         } else if ("listarZonas".equals(acao)) {
             // leitura pública: só o nome e os limites, para o Requerente ver onde o Park&Ride se aplica
             List<Map<String, Object>> lista = zonas.todos().stream().map(z -> {

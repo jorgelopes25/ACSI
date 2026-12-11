@@ -17,7 +17,7 @@ createRoot(document.getElementById('raiz')).render(
     <BrowserRouter>
       <AvisosProvider>
         <Routes>
-          <Route path="/portal" element={<PaginaPortal />} />
+          <Route path="/portal/*" element={<PaginaPortal />} />
           <Route path="/portal.html" element={<Navigate to="/portal" replace />} />
           <Route path="/demo" element={<PaginaDemo />} />
           <Route path="/demo.html" element={<Navigate to="/demo" replace />} />

@@ -37,17 +37,17 @@ npm run dev        # http://localhost:5173 — /ws e /sim são reencaminhados pa
 
 ```
 frontend/src/
-├── main.jsx                  rotas: /  (App)   /portal   /demo
+├── main.jsx                  rotas: /  (App)   /portal/*   /demo
 ├── estilos/base.css          estilos de tudo; cores e medidas nas variáveis de :root
 ├── lib/                      canal WebSocket (+ registo na consola), hooks, formatos, dados fixos, GPS
-├── componentes/              peças partilhadas: Cabecalho, Avisos, Etiqueta, Modal, Qr, Icones
+├── componentes/              peças partilhadas: Cabecalho, Navegacao (barra do fundo / lateral), Avisos, Etiqueta, Modal, Qr, Icones
 ├── mapa/                     mapas Leaflet: SeletorPonto (destino), DesenhoZona (zona), CamadaZonas
 └── paginas/
     ├── app/                  App do visitante
     │   ├── estadoPedidos.js  o que a App faz com cada mensagem do Gateway (reducer)
-    │   ├── PaginaApp.jsx     layout, ligação ao Gateway, rotas /novo e /pedido/:id
-    │   └── NovoPedido, VistaPedido, Proposta, Opcao, PedidoAceite, Compra, LeitorQR, Titulos, ConfirmarPresenca
-    ├── portal/               Portal Municipal: Entrar, Zonas, Eventos
+    │   ├── PaginaApp.jsx     layout, barra do fundo (telemóvel), ligação ao Gateway, rotas /novo, /pedido/:id, /titulos
+    │   └── NovoPedido, VistaPedido, Proposta, Opcao, PedidoAceite, Compra, LeitorQR, Titulos, MeusTitulos, ConfirmarPresenca
+    ├── portal/               Portal Municipal: barra lateral; Entrar, Resumo (/portal), Zonas (/portal/zonas), Eventos (/portal/eventos)
     └── demo/                 painel de demonstração
 ```
 

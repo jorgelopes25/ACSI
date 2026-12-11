@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Etiqueta from '../../componentes/Etiqueta.jsx';
 import { dataHora, paraDataLocal } from '../../lib/formatos.js';
 
@@ -16,7 +16,8 @@ function vazio() {
 export default function Eventos({ eventos, parques, executar, gravacoes }) {
   const [form, setForm] = useState(vazio);
   const mudar = campo => e => setForm({ ...form, [campo]: e.target.value });
-  useEffect(() => { if (gravacoes) setForm(vazio()); }, [gravacoes]);
+  const gravacoesAoAbrir = useRef(gravacoes);
+  useEffect(() => { if (gravacoes !== gravacoesAoAbrir.current) setForm(vazio()); }, [gravacoes]);
 
   const alternarParque = id => setForm(f => ({
     ...f, parques: f.parques.includes(id) ? f.parques.filter(x => x !== id) : [...f.parques, id],

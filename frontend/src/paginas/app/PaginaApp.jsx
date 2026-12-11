@@ -1,6 +1,8 @@
 import { useEffect, useReducer, useRef, useState } from 'react';
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import Cabecalho from '../../componentes/Cabecalho.jsx';
+import Navegacao from '../../componentes/Navegacao.jsx';
+import { IconeBilhete, IconeLista, IconeNovo } from '../../componentes/Icones.jsx';
 import { useAviso } from '../../componentes/Avisos.jsx';
 import { useCanal } from '../../lib/useCanal.js';
 import { useEcraLargo } from '../../lib/useEcraLargo.js';
@@ -10,11 +12,13 @@ import ListaPedidos from './ListaPedidos.jsx';
 import NovoPedido from './NovoPedido.jsx';
 import VistaPedido from './VistaPedido.jsx';
 import ConfirmarPresenca from './ConfirmarPresenca.jsx';
+import MeusTitulos from './MeusTitulos.jsx';
 
 /**
  * App do Requerente de Viagem / Viajante.
- * Telemóvel: um ecrã de cada vez (lista → pedido). A partir de 960 px: lista fixa à esquerda e conteúdo à direita.
- * Rotas: /  (lista; em ecrã largo, o formulário)   /novo   /pedido/:id
+ * Telemóvel: um ecrã de cada vez, com a barra de navegação no fundo (Pedidos · Novo · Títulos).
+ * A partir de 960 px: lista fixa à esquerda e conteúdo à direita; a barra do fundo desaparece.
+ * Rotas: /  (lista; em ecrã largo, o formulário)   /novo   /pedido/:id   /titulos
  */
 export default function PaginaApp() {
   const [estado, dispatch] = useReducer(pedidosReducer, undefined, estadoInicial);
@@ -64,12 +68,18 @@ export default function PaginaApp() {
 
   const naLista = pathname === '/';
   const contexto = { estado, dispatch, enviar, submeter, zonas };
+  const nTitulos = estado.ordem.reduce((n, id) => n + (estado.pedidos[id]?.titulos?.length || 0), 0);
+  const separadores = [
+    { para: '/', rotulo: 'Pedidos', Icone: IconeLista, fim: true, ativo: naLista || pathname.startsWith('/pedido/') },
+    { para: '/novo', rotulo: 'Novo pedido', Icone: IconeNovo },
+    { para: '/titulos', rotulo: 'Títulos', Icone: IconeBilhete, contador: nTitulos },
+  ];
 
   return (
     <AppContexto.Provider value={contexto}>
       <Cabecalho titulo="Park&Ride" subtitulo="Pentágono" ligado={ligado}
-                 aoVoltar={!largo && !naLista ? () => navegar('/') : undefined} />
-      <main className="app">
+                 aoVoltar={!largo && pathname.startsWith('/pedido/') ? () => navegar('/') : undefined} />
+      <main className="app com-nav">
         {(largo || naLista) && (
           <section className="lateral"><ListaPedidos /></section>
         )}
@@ -79,11 +89,13 @@ export default function PaginaApp() {
               <Route index element={<NovoPedido />} />
               <Route path="novo" element={<NovoPedido />} />
               <Route path="pedido/:id" element={<VistaPedido />} />
+              <Route path="titulos" element={<MeusTitulos />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </div>
         )}
       </main>
+      {!largo && <Navegacao itens={separadores} />}
       <ConfirmarPresenca idPedido={presencaPara} aoFechar={() => setPresencaPara(null)} />
     </AppContexto.Provider>
   );

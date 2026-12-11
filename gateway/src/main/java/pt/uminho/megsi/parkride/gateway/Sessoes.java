@@ -41,6 +41,10 @@ public class Sessoes {
         municipais.add(s.getId());
     }
 
+    public void deixarMunicipal(WebSocketSession s) {
+        municipais.remove(s.getId());
+    }
+
     public boolean municipal(WebSocketSession s) {
         return municipais.contains(s.getId());
     }

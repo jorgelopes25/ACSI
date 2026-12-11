@@ -1,6 +1,6 @@
 import { Link, useMatch, useNavigate } from 'react-router-dom';
 import Etiqueta from '../../componentes/Etiqueta.jsx';
-import { IconeMais } from '../../componentes/Icones.jsx';
+import { IconeBilhete, IconeMais } from '../../componentes/Icones.jsx';
 import { hora, ocupantesTxt } from '../../lib/formatos.js';
 import { useApp } from './contexto.js';
 
@@ -30,6 +30,9 @@ export default function ListaPedidos() {
           );
         })}
       </div>
+      {estado.ordem.some(id => estado.pedidos[id]?.titulos?.length) && (
+        <Link className="botao sec bloco so-largo" to="/titulos"><IconeBilhete /> Os meus títulos</Link>
+      )}
       <p className="nota">Com o veículo em movimento, a aplicação deve ser usada por um passageiro.</p>
     </>
   );
